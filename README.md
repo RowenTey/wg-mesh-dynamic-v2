@@ -77,7 +77,7 @@ cd wg-mesh-dynamic-v2
 2. Install required dependencies:
 
 ```bash
-pip install jinja2
+pip install -r requirements.txt
 ```
 
 ## Configuration
@@ -211,7 +211,7 @@ Each site in the `sites` array can have the following options:
    - Site-specific configurations
    - Network preferences
 
-2. **data.json**: Key storage file (auto-generated)
+2. **keys.json**: Key storage file (auto-generated)
    - Stores WireGuard keys between runs
    - Contains public/private keypairs
    - Manages pre-shared keys
@@ -253,9 +253,9 @@ output/
 ## Security Considerations
 
 - Pre-shared keys are automatically generated for all peer connections
-- Private keys are stored in `data.json` - secure appropriately
+- Private keys are stored in `keys.json` - secure appropriately
 - Consider using environment variables for sensitive data
-- Delete `data.json` after deployment if desired
+- Delete `keys.json` after deployment if desired
 
 ## Troubleshooting
 
@@ -275,7 +275,7 @@ output/
    - Validate firewall rules
 
 3. **Key Management**
-   - Backup `data.json` before modifications
+   - Backup `keys.json` before modifications
    - Verify key permissions
    - Check for key rotation needs
 

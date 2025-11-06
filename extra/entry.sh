@@ -3,4 +3,4 @@
 cd ..
 python3 entry.py
 cd extra
-ansible-playbook -i host.ini playbook.yaml
+ansible-playbook -i inventory.ini playbook.yaml
