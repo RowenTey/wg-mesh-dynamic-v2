@@ -3,9 +3,7 @@
 Table = off
 PrivateKey = {{ private_key }}
 MTU = {{ mtu }}
-{% if site_endpoint is not none -%}
 ListenPort = {{ listen_port }}
-{%- endif %}
 {% if preup is not none %}
     {%- for val in preup %}
 PreUp = {{ val }}
@@ -77,11 +75,13 @@ PublicKey = {{ peer_public }}
 PresharedKey = {{ preshared_key }}
 {% if peer_endpoint is not none -%}
 Endpoint = {{ peer_endpoint }}:{{ peer_port }}
-{%- endif %}
+{% endif -%}
 AllowedIPs = 0.0.0.0/0, ::/0
+{% if keep_alive != -1 -%}
 PersistentKeepalive = {{ keep_alive }}
-{%- if peer_custom is not none %}
-    {%- for val in peer_custom %}
+{% endif -%}
+{%- if peer_custom is not none -%}
+    {%- for val in peer_custom -%}
 {{ val }}
-    {%- endfor %}
-{%- endif %}
+    {%- endfor -%}
+{%- endif -%}

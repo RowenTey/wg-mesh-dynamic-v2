@@ -31,7 +31,7 @@ def load_keys() -> dict:
     finally:
         return keys
 
-def migrate(config: dict, keys: dict):
+def migrate(config: dict, keys: dict) -> None:
     """ This function modifies keys via reference """
     # check for changes in site ids
     config_ids = set(site["id"] for site in config["sites"])
@@ -53,7 +53,7 @@ def migrate(config: dict, keys: dict):
         del keys[str(i)]
         
 
-def calc_preshared_keys(config: dict, keys: dict):
+def calc_preshared_keys(config: dict, keys: dict) -> None:
     """ This function modifies keys via reference """
     config_ids = set(site["id"] for site in config["sites"])
     for i, (_, value) in enumerate(keys.items()):
@@ -94,14 +94,14 @@ def generate_conf(
     peer: dict, 
     ip_version: str,
     count: int,
-):
+) -> bool:
     # same site/peer
     if site is peer:
-        return
+        return False
 
     # skip unsupported ip_version
     if peer.get("ip_version", "ds") != "ds" and peer.get("ip_version", "ds") != ip_version:
-        return
+        return False
 
     # generate matching pair of preshared-keys and ports
     offset = len(config["sites"])
@@ -114,30 +114,40 @@ def generate_conf(
         preshared_key = keys[str(peer["id"])]["preshared_key"][site['id'] - peer['id'] - 1 + (offset if ip_version == "v6" else 0)]
         
     listen_port = port + count
-    count += 1
+
+    overlay_prefix = config.get("overlay_prefix", "10.201")
+    peer_mtu = peer.get("mtu", float('inf'))
+    site_mtu = site.get("mtu", float('inf'))
+    mtu = min(peer_mtu, site_mtu, config["mtu"])
+
+    site_endpoint = site.get("endpoint")
+    peer_endpoint = peer.get("endpoint")
+    if config.get("prefix_endpoint_with_ip", True):
+        site_endpoint = ip_version + "." + site.get("endpoint")
+        peer_endpoint = ip_version + "." + peer.get("endpoint")
         
     # first render
     content = template.render(
         interface_name = f"wg{site['id']}.{peer['id']}_{ip_version}",
         private_key = keys[str(site["id"])][ip_version]["private_key"],
-        peer_ip = peer.get("local", f"10.201.{peer['id']}.0"),
+        peer_ip = peer.get("local", f"{overlay_prefix}.{peer['id']}.0"),
         peer_ip_v6 = peer.get("local_v6", f"fdac:c9:{peer['id']:x}::"),
-        site_subnet = f"10.201.{site['id']}.",
-        preup = site.get("preup", None),
-        postup = site.get("postup", None),
-        predown = site.get("predown", None),
-        postdown = site.get("postdown", None),
+        site_subnet = f"{overlay_prefix}.{site['id']}.",
+        preup = site.get("preup"),
+        postup = site.get("postup"),
+        predown = site.get("predown"),
+        postdown = site.get("postdown"),
         listen_port = listen_port,
-        mtu = min(peer.get("mtu", float('inf')), site.get("mtu", float('inf')), config["mtu"]) - (20 if ip_version == "v6" else 0),
+        mtu = mtu - (20 if ip_version == "v6" else 0),
         peer_name = peer["name"],
         peer_public = keys[str(peer["id"])][ip_version]["public_key"],
         preshared_key = preshared_key,
-        site_endpoint = site.get("endpoint", None) and ip_version + "." + site.get("endpoint", None),
-        peer_endpoint = peer.get("endpoint", None) and ip_version + "." + peer.get("endpoint", None),
+        site_endpoint = site_endpoint,
+        peer_endpoint = peer_endpoint,
         peer_port = peer_port,
         keep_alive = min(peer.get("keepalive", float('inf')), site.get("keepalive", float('inf')), config["keepalive"]),
-        interface_custom = site.get("interface_custom", None),
-        peer_custom = site.get("peer_custom", None),
+        interface_custom = site.get("interface_custom"),
+        peer_custom = site.get("peer_custom"),
         ip_version = ip_version
     ).strip()
         
@@ -145,12 +155,13 @@ def generate_conf(
     
     # second render for post rules
     content = intermediate.render(
-        listen_port=listen_port,
-        interface_name=f"wg{site['id']}.{peer['id']}_{ip_version}",
-        interface_mss=min(peer.get("mtu", float('inf')), site.get("mtu", float('inf')), config["mtu"]) - 60 # ipv6 header size
+        listen_port = listen_port,
+        interface_name = f"wg{site['id']}.{peer['id']}_{ip_version}",
+        interface_mss = mtu - 60 # ipv6 header size
     ).strip()
         
     write_conf(site, peer, ip_version, content)
+    return True
 
 def main():
     clean_output_dir()
@@ -164,7 +175,8 @@ def main():
 
     # generate the wg.conf files
     environment = Environment(loader=FileSystemLoader("templates/"))
-    template = environment.get_template("wireguard.tmpl")
+    template_filepath = config.get("template_filepath", "wireguard_ds.tmpl")
+    template = environment.get_template(template_filepath)
 
     for site in config["sites"]:
         print(f"Generating configuration files for {site['name']}")
@@ -181,7 +193,9 @@ def main():
                 
         for ip_version in ip_versions:
             for peer in config["sites"]:
-                generate_conf(environment, template, config, keys, site, peer, ip_version, count)
+                if not generate_conf(environment, template, config, keys, site, peer, ip_version, count):
+                    continue
+                count += 1
 
 if __name__ == "__main__":
     main()

@@ -93,6 +93,9 @@ The configuration file consists of global settings and a list of site configurat
   "port": 51820, // Base port number for WireGuard interfaces
   "mtu": 1420, // Default Maximum Transmission Unit
   "keepalive": 25, // Default persistent keepalive interval in seconds
+  "template_filepath": "wireguard_ds.tmpl", // Default template filepath to use
+  "overlay_prefix": "10.201", // Default prefix of overlay network
+  "prefix_endpoint_with_ip": true, // Whether to prefix endpoint with v4/v6 i.e v4.example.com
   "sites": [] // Array of site configurations
 }
 ```
